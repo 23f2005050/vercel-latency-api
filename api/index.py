@@ -1,11 +1,11 @@
+import os
+import json
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-import json
 import statistics
 
 app = FastAPI()
 
-# Allow CORS for POST from anywhere
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -13,22 +13,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Load dataset once when function starts
-with open("q-vercel-latency.json") as f:
+# Get correct path to the JSON file
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_PATH = os.path.join(BASE_DIR, "q-vercel-latency.json")
+
+with open(DATA_PATH) as f:
     DATA = json.load(f)
 
 
 def percentile(data, percent):
-    """Simple percentile calculator"""
     data = sorted(data)
     k = (len(data) - 1) * (percent / 100)
     f = int(k)
     c = f + 1
     if c >= len(data):
         return data[f]
-    d0 = data[f] * (c - k)
-    d1 = data[c] * (k - f)
-    return d0 + d1
+    return data[f] * (c - k) + data[c] * (k - f)
 
 
 @app.post("/")
@@ -41,7 +41,6 @@ async def analyze(request: Request):
 
     for region in regions:
         records = [r for r in DATA if r["region"] == region]
-
         if not records:
             continue
 
